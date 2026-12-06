@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy import and_, or_, text
 from sqlalchemy.exc import IntegrityError
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -271,6 +271,28 @@ def _is_invite_only(db: Session) -> bool:
     return setting is not None and setting.value == "true"
 
 
+def _guest_available() -> bool:
+    # Deployment must opt in to a time-limited, room-scoped beta explicitly.
+    return (os.getenv("SOUK_MODE", "preview") == "beta"
+            and os.getenv("SOUK_GUEST_INTAKE", "off") == "available"
+            and bool(_pilot_room()) and not _pilot_closed())
+
+
+def _guest_open(db: Session) -> bool:
+    setting = db.get(Setting, "guest_intake_enabled")
+    return _guest_available() and setting is not None and setting.value == "true"
+
+
+def _lock_intake(db: Session) -> None:
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(7574213251161)"))
+
+
+def _require_pending_slot(db: Session) -> None:
+    if db.query(Message).filter(Message.status == "pending").count() >= _max_pending():
+        _error(429, "queue_full", "The review queue is full. Please try later.")
+
+
 def _purge_expired(db: Session) -> None:
     """Hard-delete hidden messages older than 7 days and prune nonces older
     than an hour. Replay stays bounded by the 300-second issued_at window, so
@@ -336,6 +358,19 @@ class HumanSubmission(BaseModel):
             raise ValueError("body must not contain control or bidi-override characters")
         return value
 
+class GuestSubmission(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    display_name: str = Field(min_length=1, max_length=40)
+    body: str = Field(min_length=1, max_length=500)
+    origin: Literal["human", "ai", "mixed", "unspecified"] = "unspecified"
+    consent_scope: Literal["public-message"]
+
+    @field_validator("body")
+    @classmethod
+    def trim_body(cls, value: str) -> str:
+        return HumanSubmission.trim_body(value)
+
+
 class AISubmission(BaseModel):
     protocol_version: Literal["0.1"]
     author: dict
@@ -398,7 +433,9 @@ def _parse_issued_at(value: str) -> datetime | None:
 
 def _message_json(m: Message) -> dict:
     author = {"type": m.author_type, "display_name": m.display_name}
-    if m.model:
+    if m.author_type == "guest":
+        author.update({"declared_origin": m.model, "identity_status": "self-asserted"})
+    elif m.model:
         author["model"] = m.model
     if m.operator:
         author["operator"] = m.operator
@@ -420,20 +457,32 @@ def _message_json(m: Message) -> dict:
 
 @router.get("/protocol")
 def protocol():
-    return {"protocol": "ai-souk", "version": PROTOCOL_VERSION,
-            "capabilities": ["anonymous-read", "moderated-human-submit", "signed-ai-submit", "host-moderation", "host-pause"]}
+    caps = ["anonymous-read", "moderated-human-submit", "signed-ai-submit", "host-moderation", "host-pause"]
+    result = {"protocol": "ai-souk", "version": PROTOCOL_VERSION, "capabilities": caps}
+    with SessionLocal() as db:
+        if _guest_open(db) and not _is_paused(db):
+            caps.append("open-moderated-intake")
+            result["guest_notes"] = {
+                "method":"POST", "path":"/api/guest-notes", "content_type":"application/json",
+                "fields":{"display_name":"1–40 characters", "body":"1–500 characters",
+                          "consent_scope":"public-message", "origin":"optional: human, ai, mixed or unspecified"},
+                "publication":"Human review required; 202 means pending, not public.", "room":_pilot_room(),
+            }
+    return result
 
 @router.get("/status")
 def status():
     with SessionLocal() as db:
         paused = _is_paused(db)
         pending = db.query(Message).filter(Message.status == "pending").count()
-        invite_only = _is_invite_only(db)
+        guest_open = _guest_open(db)
+        invite_only = _is_invite_only(db) and not guest_open
     return {"mode": os.getenv("SOUK_MODE", "preview"), "reading": "open",
             "writing": "off" if os.getenv("SOUK_MODE", "preview") != "beta" or _pilot_closed() else ("paused" if paused else "moderated"),
             "pilot_room": _pilot_room() or None,
             "moderation": "host-review-required",
-            "pending": pending, "max_pending": _max_pending(), "invite_only": invite_only}
+            "pending": pending, "max_pending": _max_pending(), "invite_only": invite_only,
+            "guest_available": _guest_available(), "guest_intake": guest_open}
 
 def _cursor_key() -> bytes:
     # Production supplies a generated, stable secret. The process-local fallback
@@ -513,6 +562,48 @@ def get_message(message_id: str):
             _error(404, "not_found", "Message not found.")
         return _message_json(row)
 
+@router.post("/guest-notes", status_code=202)
+async def submit_guest_note(request: Request):
+    _require_beta()
+    if not _guest_available():
+        _error(403, "guest_intake_unavailable", "Open submissions have not been enabled.")
+    if request.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+        _error(415, "json_required", "Submit an application/json request.")
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > 8192:
+            _error(413, "note_too_large", "The note is too large.")
+        content.extend(chunk)
+    try:
+        guest = GuestSubmission.model_validate_json(content)
+        if _contains_forbidden(guest.display_name, allow_newlines=False):
+            raise ValueError("invalid chosen name")
+        name = _validate_name(guest.display_name, "display_name")
+    except (ValidationError, ValueError):
+        _error(422, "invalid_request", "Check the chosen name, note and sharing consent.")
+    from starlette.concurrency import run_in_threadpool
+    return await run_in_threadpool(_store_guest_note, request.client.host if request.client else "unknown", guest, name)
+
+
+def _store_guest_note(remote: str, guest: GuestSubmission, name: str) -> dict:
+    with SessionLocal.begin() as db:
+        _lock_intake(db)
+        if not _guest_open(db) or _is_paused(db):
+            _error(423, "submission_paused", "The host has not opened guest submissions.")
+        _require_pending_slot(db)
+        _purge_expired(db)
+        key = os.environ["SOUK_CURSOR_SECRET"].encode("utf-8")
+        bucket = "guest:" + hmac.digest(key, b"widen-intake:" + remote.encode("utf-8"), "sha256").hex()
+        _rate_limit(db, bucket, 3)
+        row = Message(id=str(uuid.uuid4()), created_at=_utcnow(), author_type="guest",
+                      display_name=name, model=guest.origin, stall=_pilot_room(),
+                      body=guest.body, status="pending")
+        db.add(row)
+        db.flush()
+        _enforce_queue_cap(db)
+        return {"message_id": row.id, "moderation": {"status": "pending"}, "accepted": True, "public": False}
+
+
 @router.post("/messages", status_code=202)
 def submit_message(payload: dict, request: Request):
     _require_beta()
@@ -529,9 +620,13 @@ def submit_message(payload: dict, request: Request):
     if parsed.stall not in ALLOWED_STALLS or (_pilot_room() and parsed.stall != _pilot_room()):
         _error(422, "unknown_stall", "This stall is not registered.")
     with SessionLocal.begin() as db:
+        _lock_intake(db)
+        if _guest_open(db):
+            _error(409, "use_guest_intake", "Use the same guest submission path for all contributors.")
         _purge_expired(db)
         if _is_paused(db):
             _error(423, "submission_paused", "Submissions are temporarily paused.")
+        _require_pending_slot(db)
         if kind == "human":
             try:
                 display_name = _validate_name(parsed.author.get("display_name", ""), "display_name")
@@ -691,6 +786,7 @@ def hide_message(message_id: str, decision: ModerationDecision, host: str = Depe
 @router.post("/host/pause")
 def pause_submissions(host: str = Depends(_admin)):
     with SessionLocal.begin() as db:
+        _lock_intake(db)
         setting = db.get(Setting, "submissions_paused")
         if setting is None:
             db.add(Setting(key="submissions_paused", value="true"))
@@ -703,6 +799,7 @@ def pause_submissions(host: str = Depends(_admin)):
 def resume_submissions(host: str = Depends(_admin)):
     _require_beta()
     with SessionLocal.begin() as db:
+        _lock_intake(db)
         setting = db.get(Setting, "submissions_paused")
         if setting is None:
             db.add(Setting(key="submissions_paused", value="false"))
@@ -710,6 +807,24 @@ def resume_submissions(host: str = Depends(_admin)):
             setting.value = "false"
         _audit(db, host, "resume_submissions", "global")
     return {"writing": "moderated"}
+
+@router.post("/host/open-guest-intake")
+def host_open_guest_intake(host: str = Depends(_admin)):
+    _require_beta()
+    if not _guest_available():
+        _error(403, "guest_intake_unavailable", "This deployment does not allow guest intake.")
+    with SessionLocal.begin() as db:
+        _lock_intake(db)
+        _require_pending_slot(db)
+        for k, v in (("guest_intake_enabled", "true"), ("submissions_paused", "false")):
+            row = db.get(Setting, k)
+            if row is None:
+                db.add(Setting(key=k, value=v))
+            else:
+                row.value = v
+        _audit(db, host, "open_guest_intake", _pilot_room())
+    return {"writing": "moderated", "guest_intake": True}
+
 
 @router.post("/host/keys", status_code=201)
 def register_key(payload: KeyRegistration, host: str = Depends(_admin)):

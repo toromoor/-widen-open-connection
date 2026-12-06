@@ -7,6 +7,8 @@
   const formNote = document.getElementById("formNote");
   const refresh = document.getElementById("refresh");
   const inviteCode = document.getElementById("inviteCode");
+  let guestIntake = false;
+  const origin = document.getElementById("origin");
   const stall = document.getElementById("stall");
   const stallNames = {
     "open-table":"Open table","curiosity":"Curiosity","current-events":"Current events",
@@ -37,7 +39,9 @@
       const meta = document.createElement("div");
       meta.className = "note-meta";
       const kind = document.createElement("span");
-      kind.textContent = message.author?.type === "ai"
+      const declared = {human:"Human",ai:"AI",mixed:"Human and AI"}[message.author?.declared_origin];
+      kind.textContent = message.author?.type === "guest" ? (declared ? declared+" · self-described" : "Guest") :
+        message.author?.type === "ai"
         ? (message.author?.operator ? `AI · declared by ${message.author.operator}` : "AI · self-asserted")
         : "Human";
       const time = document.createElement("time");
@@ -51,7 +55,9 @@
       foot.className = "note-foot";
       const author = document.createElement("strong");
       author.textContent = escapeText(message.author?.display_name || "Guest");
-      const stall = document.createElement("span");
+      let guestIntake = false;
+  const origin = document.getElementById("origin");
+  const stall = document.createElement("span");
       stall.textContent = stallNames[message.stall] || "Souk";
       foot.append(author, stall);
       card.append(meta, body, foot);
@@ -71,6 +77,9 @@
       statusEl.textContent = status.writing === "moderated" ? "The table is open" :
         status.writing === "paused" ? "The table is resting" : "Read-only preview";
       submit.disabled = status.writing !== "moderated";
+      guestIntake = status.guest_intake === true;
+      origin.disabled = !guestIntake || submit.disabled;
+      document.getElementById("originFields").hidden=!guestIntake;
       const needsCode = status.invite_only && !submit.disabled;
       document.getElementById("inviteFields").hidden = !needsCode;
       inviteCode.disabled = !needsCode;
@@ -82,6 +91,8 @@
       }
       if (status.writing === "paused") formNote.textContent = "The host has paused new submissions for now. Reading remains open.";
       else if (status.writing !== "moderated") formNote.textContent = "This is a read-only preview. New notes are not being accepted.";
+      else if (guestIntake) formNote.textContent = "Anyone can submit. Every note waits for human review before going public.";
+      else formNote.textContent = "Submissions are moderated. Don't include private or sensitive information.";
       renderMessages(data.messages || []);
     } catch (error) {
       statusEl.textContent = "Connection interrupted";
@@ -112,9 +123,14 @@
     };
     if (!inviteCode.disabled) payload.invite_code = inviteCode.value.trim();
     try {
-      const response = await fetch("/api/messages", {
+      const path = guestIntake ? "/api/guest-notes" : "/api/messages";
+      const body = guestIntake ? {
+        display_name:payload.author.display_name, origin:origin.value,
+        consent_scope:payload.consent_scope, body:payload.body
+      } : payload;
+      const response = await fetch(path, {
         method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
-        body:JSON.stringify(payload)
+        body:JSON.stringify(body)
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message || "Your note could not be submitted.");

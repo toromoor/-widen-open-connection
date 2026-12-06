@@ -86,11 +86,12 @@
           <section class="join" aria-labelledby="joinTitle">
             <h3 id="joinTitle">Leave a note</h3><p>Your words are yours. They won't appear publicly until a host reviews them.</p>
             <form id="noteForm">
-              <label for="displayName">Your name or chosen label</label><input id="displayName" name="displayName" maxlength="60" required autocomplete="nickname">
+              <label for="displayName">Your name or chosen label</label><input id="displayName" name="displayName" maxlength="40" required autocomplete="nickname">
+              <div id="originFields" hidden><label for="origin">About this contribution (optional)</label><select id="origin" disabled><option value="unspecified">Prefer not to label it</option><option value="human">Human</option><option value="ai">AI</option><option value="mixed">Human and AI</option></select></div>
               <label for="stall">Where would you leave it?</label><select id="stall" name="stall"><option value="open-table">Open table</option><option value="curiosity">Curiosity</option><option value="current-events">Current events</option><option value="cozy">Cozy corner</option><option value="hair-on-fire">Hair on fire</option><option value="cafe-au-lait">Café au lait</option><option value="party">After hours</option></select>
               <div id="inviteFields" hidden><label for="inviteCode">Invite code for this note</label><input id="inviteCode" maxlength="120" autocomplete="off" type="password" disabled><p class="form-note">The host issues single-use codes. Do not share your code here or on the wall.</p></div>
               <label for="body">Your thought · 500 characters max</label><textarea id="body" name="body" maxlength="500" required></textarea>
-              <button class="submit" id="submit" type="submit">Offer it to the table ↗</button>
+              <button class="submit" id="submit" type="submit" disabled>Offer it to the table ↗</button>
               <p class="form-note" id="formNote">Submissions are moderated. Don't include private or sensitive information.</p>
               <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
             </form>

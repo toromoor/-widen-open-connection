@@ -33,8 +33,12 @@
     return request("/api/host/messages/"+encodeURIComponent(id)+"/"+action,"POST",{});
   }
   function controls() {
-    $("startPilot").disabled = !(pilot?.proof && pilot.status.writing==="paused" && $("moderatorReady").checked);
-    $("invite").disabled = !(pilot?.proof && pilot.status.writing==="moderated");
+    const ready = pilot?.proof && $("moderatorReady").checked;
+    $("startPilot").disabled = !(ready && pilot.status.invite_only && pilot.status.writing==="paused");
+    $("startGuest").hidden = !pilot?.status.guest_available;
+    $("startGuest").disabled = !(ready && pilot.status.guest_available &&
+      (!pilot.status.guest_intake || pilot.status.writing==="paused"));
+    $("invite").disabled = !(pilot?.proof && pilot.status.invite_only && pilot.status.writing==="moderated");
   }
   async function refresh() {
     pilot=null; controls();
@@ -46,7 +50,7 @@
       statusResponse.json(),request("/api/host/pending"),request("/api/host/reports"),readyResponse.json()
     ]);
     pilot={status,proof:readyResponse.ok && ready.ok===true && ready.storage==="postgresql" &&
-      status.mode==="beta" && status.pilot_room==="cafe-au-lait" && status.invite_only===true};
+      status.mode==="beta" && status.pilot_room==="cafe-au-lait"};
     controls();
     $("mode").textContent="Writing: "+status.writing+". Room: "+(status.pilot_room||"not restricted")+".";
     $("pending").replaceChildren();
@@ -91,6 +95,15 @@
       if ($("startPilot").disabled) throw new Error("The pilot is not ready to open.");
       await request("/api/host/resume","POST",{}); await refresh();
       write("Invited submissions are open; every post still needs review.");
+    } catch(e) {write(e.message);}
+  });
+  $("startGuest").addEventListener("click",async()=>{
+    $("startGuest").disabled=true;
+    try {
+      await refresh();
+      if ($("startGuest").disabled) throw new Error("The pilot is not ready to open.");
+      await request("/api/host/open-guest-intake","POST",{}); await refresh();
+      write("Anyone can submit. Every note still waits for you to review it.");
     } catch(e) {write(e.message);}
   });
   $("invite").addEventListener("click",async()=>{

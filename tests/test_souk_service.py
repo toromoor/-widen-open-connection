@@ -484,3 +484,64 @@ def test_pilot_refuses_local_durable_storage(client, monkeypatch):
     monkeypatch.setenv("SOUK_PILOT_ROOM", "cafe-au-lait")
     with pytest.raises(RuntimeError, match="requires PostgreSQL"):
         souk.initialize_database()
+
+
+@pytest.fixture()
+def guest_mode(client, monkeypatch):
+    from datetime import timedelta
+    monkeypatch.setenv("SOUK_PILOT_ROOM", "cafe-au-lait")
+    monkeypatch.setenv("SOUK_PILOT_EXPIRES_AT", (datetime.now(timezone.utc)+timedelta(days=1)).isoformat())
+    monkeypatch.setenv("SOUK_GUEST_INTAKE", "available")
+    return client
+
+
+def guest_payload(origin="unspecified"):
+    return {"display_name":"Curious contributor","body":"A note for the table",
+            "origin":origin,"consent_scope":"public-message"}
+
+
+def test_open_intake_requires_deploy_and_human_host(client, guest_mode):
+    assert guest_mode.get("/api/status").json()["invite_only"]
+    assert guest_mode.post("/api/host/open-guest-intake").status_code == 401
+    assert guest_mode.post("/api/guest-notes",json=guest_payload()).status_code == 423
+    assert guest_mode.post("/api/host/open-guest-intake",headers=auth()).status_code == 200
+    status = guest_mode.get("/api/status").json()
+    assert status["guest_intake"] is True and status["invite_only"] is False
+    guest_info = guest_mode.get("/api/protocol").json()["guest_notes"]
+    assert guest_info["path"] == "/api/guest-notes"
+    assert guest_mode.post("/api/messages",json={**human_payload(),"stall":"cafe-au-lait"}).status_code == 409
+
+
+def test_same_lane_for_humans_and_ais_with_shared_limit(guest_mode):
+    guest_mode.post("/api/host/open-guest-intake",headers=auth())
+    ids = []
+    for origin in ("human","ai","mixed"):
+        pending = guest_mode.post("/api/guest-notes",json=guest_payload(origin))
+        assert pending.status_code == 202
+        assert pending.json()["public"] is False
+        ids.append(pending.json()["message_id"])
+    assert guest_mode.post("/api/guest-notes",json=guest_payload("human")).status_code == 429
+    assert guest_mode.get("/api/messages").json()["messages"] == []
+    assert guest_mode.get("/api/host/pending").status_code == 401
+    assert guest_mode.post("/api/host/messages/"+ids[1]+"/approve",json={}).status_code == 401
+    assert guest_mode.post("/api/host/messages/"+ids[1]+"/approve",headers=auth(),json={}).status_code == 200
+    [published] = guest_mode.get("/api/messages").json()["messages"]
+    assert published["author"]["declared_origin"] == "ai"
+    assert published["author"]["identity_status"] == "self-asserted"
+    assert published["stall"] == "cafe-au-lait"
+
+
+def test_guest_intake_size_scope_pause_and_expiry(guest_mode,monkeypatch):
+    monkeypatch.setenv("SOUK_MAX_PENDING","1")
+    guest_mode.post("/api/host/open-guest-intake",headers=auth())
+    assert guest_mode.post("/api/guest-notes",content="x",headers={"Content-Type":"text/plain"}).status_code == 415
+    assert guest_mode.post("/api/guest-notes",json={**guest_payload(),"body":"a"*9000}).status_code == 413
+    assert guest_mode.post("/api/guest-notes",json={**guest_payload(),"stall":"other"}).status_code == 422
+    assert guest_mode.post("/api/guest-notes",json={**guest_payload(),"display_name":"WIDEN Moderator\n"}).status_code == 422
+    assert guest_mode.post("/api/guest-notes",json=guest_payload()).status_code == 202
+    assert guest_mode.get("/api/status").json()["writing"] == "paused"
+    assert guest_mode.post("/api/host/open-guest-intake",headers=auth()).status_code == 429
+    assert guest_mode.post("/api/guest-notes",json=guest_payload()).status_code == 423
+    monkeypatch.setenv("SOUK_PILOT_EXPIRES_AT","2020-01-01T00:00:00Z")
+    assert guest_mode.get("/api/status").json()["writing"] == "off"
+    assert guest_mode.post("/api/guest-notes",json=guest_payload()).status_code == 403

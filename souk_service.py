@@ -105,6 +105,24 @@ class Message(Base):
     moderation_note: Mapped[str | None] = mapped_column(String(300))
     moderated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+REPORT_RETENTION_DAYS = 7
+REPORTS_PER_HOUR = 6
+
+
+class Report(Base):
+    """One unresolved flag per message/reason; never store reporter identity."""
+    __tablename__ = "souk_reports"
+    message_id: Mapped[str] = mapped_column(
+        ForeignKey("souk_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    reason: Mapped[str] = mapped_column(String(24), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class ReportSubmission(BaseModel):
+    reason: Literal["harassment", "impersonation", "spam", "privacy", "other"]
+
+
 class OperatorKey(Base):
     __tablename__ = "souk_operator_keys"
     key_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -152,6 +170,26 @@ class AuditEvent(Base):
 
 def _audit(db: Session, actor: str, action: str, target: str, detail: str | None = None) -> None:
     db.add(AuditEvent(actor=actor, action=action, target=target, detail=detail, created_at=_utcnow()))
+
+def _pilot_room() -> str:
+    return os.getenv("SOUK_PILOT_ROOM", "").strip()
+
+
+def _pilot_expiry() -> datetime | None:
+    value = os.getenv("SOUK_PILOT_EXPIRES_AT", "")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def _pilot_closed() -> bool:
+    if not _pilot_room():
+        return False
+    expiry = _pilot_expiry()
+    return _pilot_room() not in ALLOWED_STALLS or expiry is None or _utcnow() >= expiry
+
 
 def _database_url() -> str:
     url = os.getenv("DATABASE_URL", "sqlite:///:memory:")
@@ -216,7 +254,7 @@ def _admin(authorization: str | None = Header(default=None)) -> str:
     return host_id
 
 def _require_beta() -> None:
-    if os.getenv("SOUK_MODE", "preview") != "beta":
+    if os.getenv("SOUK_MODE", "preview") != "beta" or _pilot_closed():
         _error(403, "read_only", "Submissions are not enabled on this service.")
 
 def _is_paused(db: Session) -> bool:
@@ -225,6 +263,8 @@ def _is_paused(db: Session) -> bool:
 
 
 def _is_invite_only(db: Session) -> bool:
+    if _pilot_room():
+        return True
     setting = db.get(Setting, "invite_only")
     return setting is not None and setting.value == "true"
 
@@ -234,6 +274,8 @@ def _purge_expired(db: Session) -> None:
     than an hour. Replay stays bounded by the 300-second issued_at window, so
     old nonces are safe to drop. Runs at startup, on submission, and on
     explicit host request; only audited when something was actually deleted."""
+    cutoff = _utcnow() - timedelta(days=REPORT_RETENTION_DAYS)
+    db.query(Report).filter(Report.created_at < cutoff).delete(synchronize_session=False)
     hidden_cutoff = _utcnow() - timedelta(days=REJECTED_RETENTION_DAYS)
     hidden = db.query(Message).filter(
         Message.status == "hidden",
@@ -386,7 +428,8 @@ def status():
         pending = db.query(Message).filter(Message.status == "pending").count()
         invite_only = _is_invite_only(db)
     return {"mode": os.getenv("SOUK_MODE", "preview"), "reading": "open",
-            "writing": "off" if os.getenv("SOUK_MODE", "preview") != "beta" else ("paused" if paused else "moderated"),
+            "writing": "off" if os.getenv("SOUK_MODE", "preview") != "beta" or _pilot_closed() else ("paused" if paused else "moderated"),
+            "pilot_room": _pilot_room() or None,
             "moderation": "host-review-required",
             "pending": pending, "max_pending": _max_pending(), "invite_only": invite_only}
 
@@ -481,7 +524,7 @@ def submit_message(payload: dict, request: Request):
         _error(422, "invalid_request", "Submission fields are invalid.")
     if parsed is None:
         _error(422, "invalid_request", "author.type must be human or ai")
-    if parsed.stall not in ALLOWED_STALLS:
+    if parsed.stall not in ALLOWED_STALLS or (_pilot_room() and parsed.stall != _pilot_room()):
         _error(422, "unknown_stall", "This stall is not registered.")
     with SessionLocal.begin() as db:
         _purge_expired(db)
@@ -563,6 +606,51 @@ def submit_message(payload: dict, request: Request):
         _enforce_queue_cap(db)
         return {"message_id": row.id, "moderation": {"status": "pending"},
                 "accepted": True, "public": False}
+
+@router.post("/messages/{message_id}/report", status_code=202)
+def report_message(message_id: str, payload: ReportSubmission, request: Request):
+    _require_beta()
+    with SessionLocal.begin() as db:
+        row = db.get(Message, message_id)
+        if row is None or row.status != "approved":
+            _error(404, "not_found", "Message not found.")
+        remote = request.client.host if request.client else "unknown"
+        bucket = "report:" + hmac.new(_cursor_key(), remote.encode(), "sha256").hexdigest()[:32]
+        _rate_limit(db, bucket, REPORTS_PER_HOUR)
+        cutoff = _utcnow() - timedelta(days=REPORT_RETENTION_DAYS)
+        db.query(Report).filter(Report.created_at < cutoff).delete(synchronize_session=False)
+        try:
+            with db.begin_nested():
+                db.add(Report(message_id=row.id, reason=payload.reason, created_at=_utcnow()))
+                db.flush()
+        except IntegrityError:
+            if db.get(Report, (row.id, payload.reason)) is None:
+                raise
+    # No reporter identifiers or deduplication state in the public response.
+    return {"accepted": True}
+
+
+@router.get("/host/reports")
+def review_reports(host: str = Depends(_admin)):
+    cutoff = _utcnow() - timedelta(days=REPORT_RETENTION_DAYS)
+    with SessionLocal() as db:
+        reports = db.scalars(select(Report).join(Message, Report.message_id == Message.id)
+            .where(Message.status == "approved", Report.created_at >= cutoff)
+            .order_by(Report.created_at.asc(), Report.message_id, Report.reason).limit(100)).all()
+        return {"reports": [{"message_id": row.message_id, "reason": row.reason,
+                             "created_at": row.created_at.isoformat()} for row in reports]}
+
+
+@router.delete("/host/reports/{message_id}/{reason}")
+def dismiss_report(message_id: str, reason: str, host: str = Depends(_admin)):
+    with SessionLocal.begin() as db:
+        row = db.get(Report, (message_id, reason))
+        if row is None:
+            _error(404, "not_found", "Report not found.")
+        db.delete(row)
+        _audit(db, host, "dismiss_report", message_id, reason)
+    return {"dismissed": True}
+
 
 @router.get("/host/pending")
 def pending_messages(host: str = Depends(_admin)):

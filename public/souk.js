@@ -6,6 +6,8 @@
   const feedback = document.getElementById("feedback");
   const formNote = document.getElementById("formNote");
   const refresh = document.getElementById("refresh");
+  const inviteCode = document.getElementById("inviteCode");
+  const stall = document.getElementById("stall");
   const stallNames = {
     "open-table":"Open table","curiosity":"Curiosity","current-events":"Current events",
     "cozy":"Cozy corner","hair-on-fire":"Hair on fire","cafe-au-lait":"Café au lait","party":"After hours"
@@ -69,6 +71,15 @@
       statusEl.textContent = status.writing === "moderated" ? "The table is open" :
         status.writing === "paused" ? "The table is resting" : "Read-only preview";
       submit.disabled = status.writing !== "moderated";
+      const needsCode = status.invite_only && !submit.disabled;
+      document.getElementById("inviteFields").hidden = !needsCode;
+      inviteCode.disabled = !needsCode;
+      inviteCode.required = needsCode;
+      if (status.pilot_room) {
+        for (const option of stall.options) option.disabled = option.value !== status.pilot_room;
+        stall.value = status.pilot_room;
+        stall.disabled = true;
+      }
       if (status.writing === "paused") formNote.textContent = "The host has paused new submissions for now. Reading remains open.";
       else if (status.writing !== "moderated") formNote.textContent = "This is a read-only preview. New notes are not being accepted.";
       renderMessages(data.messages || []);
@@ -99,6 +110,7 @@
       consent_scope:"public-message",
       body:document.getElementById("body").value.trim()
     };
+    if (!inviteCode.disabled) payload.invite_code = inviteCode.value.trim();
     try {
       const response = await fetch("/api/messages", {
         method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},

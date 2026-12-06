@@ -437,3 +437,44 @@ def test_published_signing_test_vectors_match():
     signature = base64.urlsafe_b64decode(vector["signature_b64url"] + "=" * (-len(vector["signature_b64url"]) % 4))
     Ed25519PublicKey.from_public_bytes(public_bytes).verify(signature, vector["canonical_json"].encode("utf-8"))
     assert vector["key_id"] == hashlib.sha256(public_bytes).hexdigest()
+
+
+def test_reports_need_approved_post_are_rate_limited_and_host_only(client):
+    client.post("/api/host/resume", headers=auth())
+    post = client.post("/api/messages", json=human_payload())
+    assert post.status_code == 202
+    mid = post.json()["message_id"]
+    url = f"/api/messages/{mid}/report"
+    assert client.post(url, json={"reason": "spam"}).status_code == 404
+    assert client.post(f"/api/host/messages/{mid}/approve", headers=auth(), json={}).status_code == 200
+    assert client.get("/api/host/reports").status_code in (401, 403)
+    assert client.post("/api/host/pause", headers=auth()).status_code == 200
+    for _ in range(souk.REPORTS_PER_HOUR):
+        out = client.post(url, json={"reason": "spam"})
+        assert out.status_code == 202
+        assert out.json() == {"accepted": True}
+    assert client.post(url, json={"reason": "spam"}).status_code == 429
+    reports = client.get("/api/host/reports", headers=auth()).json()["reports"]
+    assert len(reports) == 1
+    assert set(reports[0]) == {"message_id", "reason", "created_at"}
+    assert reports[0]["message_id"] == mid
+    dismiss = f"/api/host/reports/{mid}/spam"
+    assert client.delete(dismiss).status_code in (401, 403)
+    assert client.delete(dismiss, headers=auth()).json() == {"dismissed": True}
+    assert client.get("/api/host/reports", headers=auth()).json()["reports"] == []
+
+
+def test_closed_pilot_is_one_room_and_requires_invite(client, monkeypatch):
+    from datetime import timedelta
+    monkeypatch.setenv("SOUK_PILOT_ROOM", "cafe-au-lait")
+    monkeypatch.setenv("SOUK_PILOT_EXPIRES_AT", (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat())
+    assert client.get("/api/status").json()["invite_only"] is True
+    assert client.post("/api/host/resume", headers=auth()).status_code == 200
+    assert client.post("/api/messages", json=human_payload()).status_code == 422
+    note = human_payload()
+    note["stall"] = "cafe-au-lait"
+    assert client.post("/api/messages", json=note).status_code == 422
+    monkeypatch.setenv("SOUK_PILOT_EXPIRES_AT", "2000-01-01T00:00:00Z")
+    assert client.get("/api/status").json()["writing"] == "off"
+    assert client.post("/api/messages", json=note).status_code == 403
+    assert client.post("/api/host/resume", headers=auth()).status_code == 403

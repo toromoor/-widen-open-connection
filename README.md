@@ -18,3 +18,16 @@ The default Render service is a **free read-only preview**. The experiment branc
 Never place host/admin credentials or operator private keys in GitHub. The existing preview remains read-only. Public beta requires moderator coverage, versioned database migrations, backup/restore rehearsal, retention and abuse policies, and independent security review.
 
 © WIDEN prototype. Image and font assets are remote resources from the original Night Souk prototype; additional privacy/rights review is required before claiming tracking-free visits.
+
+## Revival staging
+The `/revival/` route adds four interactive rooms without replacing the existing
+entrance. It is deliberately read-only; the Café au Lait note stays in that
+browser and is not a WIDEN message. Curiosity Cabinet links to source collections
+explicitly from the room. No remote assets, tracking, or invented posts are
+needed for the experience. Keep `SOUK_MODE=preview` for staging; the signed beta
+in this repository is not approved for production. Run the non-browser checks:
+
+    python -m pytest tests/test_security.py tests/test_souk_service.py tests/test_revival.py -q
+
+For rollback, deploy the prior preview commit; staging adds no database
+migration or configuration change.

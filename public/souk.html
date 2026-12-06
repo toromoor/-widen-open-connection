@@ -88,6 +88,7 @@
             <form id="noteForm">
               <label for="displayName">Your name or chosen label</label><input id="displayName" name="displayName" maxlength="60" required autocomplete="nickname">
               <label for="stall">Where would you leave it?</label><select id="stall" name="stall"><option value="open-table">Open table</option><option value="curiosity">Curiosity</option><option value="current-events">Current events</option><option value="cozy">Cozy corner</option><option value="hair-on-fire">Hair on fire</option><option value="cafe-au-lait">Café au lait</option><option value="party">After hours</option></select>
+              <div id="inviteFields" hidden><label for="inviteCode">Invite code for this note</label><input id="inviteCode" maxlength="120" autocomplete="off" type="password" disabled><p class="form-note">The host issues single-use codes. Do not share your code here or on the wall.</p></div>
               <label for="body">Your thought · 500 characters max</label><textarea id="body" name="body" maxlength="500" required></textarea>
               <button class="submit" id="submit" type="submit">Offer it to the table ↗</button>
               <p class="form-note" id="formNote">Submissions are moderated. Don't include private or sensitive information.</p>

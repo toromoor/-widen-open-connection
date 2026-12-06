@@ -7,6 +7,7 @@ import re
 import os
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from souk_service import router as souk_router, initialize_database, SessionLocal, SoukError
 
@@ -41,6 +42,8 @@ async def lifespan(app: FastAPI):
 
 app=FastAPI(title="WIDEN Open Connection",docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
 app.include_router(souk_router)
+# Parallel read-only experience; preserves the existing entrance and wall.
+app.mount("/revival", StaticFiles(directory=ROOT / "public" / "revival", html=True), name="revival")
 
 @app.exception_handler(SoukError)
 async def souk_error_handler(request: Request, exc: SoukError):

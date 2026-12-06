@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>WIDEN pilot host desk</title>
+<style>
+body{background:#1c1828;color:#f8ebde;font:1.05rem/1.55 system-ui;max-width:56rem;margin:2rem auto;padding:0 1rem}
+input,button{font:inherit;padding:.45em .7em;margin:.2em;color:#21162c}button{cursor:pointer}label{display:block}
+section{border:1px solid #8f7b9a;border-radius:.5rem;padding:1rem;margin:1rem 0}
+article{padding:.75rem;border-bottom:1px solid #8f7b9a}pre,p.note{white-space:pre-wrap;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #ffc690;outline-offset:.2rem}[hidden]{display:none!important}
+</style><script src="/host.js" defer></script>
+<main><h1>Café au Lait <small>Host desk</small></h1>
+<p>This is for the WIDEN host. Enter the existing host token from Render only on the WIDEN beta domain; never paste it into chat or GitHub. It stays in this tab’s memory and is only sent to this site to verify host requests.</p>
+<form id="unlock" autocomplete="off"><label for="credential">Host token</label><input id="credential" type="password" maxlength="512" autocomplete="off" required><button>Unlock host desk</button></form>
+<p id="notice" role="status" aria-live="polite"></p>
+<section id="desk" hidden><h2>Room controls</h2><p id="mode"></p>
+<button id="refresh" type="button">Refresh</button><button id="pause" type="button">Pause submissions</button><button id="lock" type="button">Lock desk</button>
+<h3>Pending notes</h3><div id="pending"></div>
+<h3>Reports</h3><div id="reports"></div>
+<p>Only approve words you’ve read. A report is a flag for review, not a verdict.</p>
+</section></main></html>

@@ -212,6 +212,8 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 def initialize_database() -> None:
     if os.getenv("SOUK_MODE", "preview") == "beta":
+        if _pilot_room() and engine.dialect.name != "postgresql":
+            raise RuntimeError("A closed pilot requires PostgreSQL; local or in-memory storage is not allowed.")
         if not os.getenv("DATABASE_URL") or not os.getenv("SOUK_ADMIN_TOKEN"):
             raise RuntimeError("Beta mode requires DATABASE_URL and SOUK_ADMIN_TOKEN")
         host_id = os.getenv("SOUK_HOST_ID", "").strip()
@@ -538,10 +540,14 @@ def submit_message(payload: dict, request: Request):
             if _is_invite_only(db):
                 code = parsed.invite_code or ""
                 code_hash = hashlib.sha256(code.encode("utf-8")).hexdigest() if code else ""
-                invite = db.get(InviteCode, code_hash) if code_hash else None
-                if invite is None or invite.used_at is not None or invite.revoked:
+                if not code_hash:
                     _error(422, "invalid_request", "A valid invite code is required.")
-                invite.used_at = _utcnow()
+                committed = db.execute(update(InviteCode).where(
+                    InviteCode.code_hash == code_hash, InviteCode.used_at.is_(None),
+                    InviteCode.revoked.is_(False),
+                ).values(used_at=_utcnow()))
+                if committed.rowcount != 1:
+                    _error(422, "invalid_request", "A valid invite code is required.")
             remote = request.client.host if request.client else "unknown"
             bucket = "human:" + hashlib.sha256(remote.encode("utf-8")).hexdigest()[:32]
             _rate_limit(db, bucket, HUMAN_PER_HOUR)

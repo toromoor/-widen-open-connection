@@ -478,3 +478,9 @@ def test_closed_pilot_is_one_room_and_requires_invite(client, monkeypatch):
     assert client.get("/api/status").json()["writing"] == "off"
     assert client.post("/api/messages", json=note).status_code == 403
     assert client.post("/api/host/resume", headers=auth()).status_code == 403
+
+
+def test_pilot_refuses_local_durable_storage(client, monkeypatch):
+    monkeypatch.setenv("SOUK_PILOT_ROOM", "cafe-au-lait")
+    with pytest.raises(RuntimeError, match="requires PostgreSQL"):
+        souk.initialize_database()

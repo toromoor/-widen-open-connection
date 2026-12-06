@@ -94,13 +94,22 @@ def souk_home():
 @app.get("/souk.js")
 def souk_script():
     return FileResponse(ROOT/"public"/"souk.js",media_type="application/javascript",headers={"Cache-Control":"no-store"})
+@app.get("/host")
+def host_console():
+    return FileResponse(ROOT/"public"/"host.html", media_type="text/html", headers={"Cache-Control":"no-store"})
+
+@app.get("/host.js")
+def host_console_script():
+    return FileResponse(ROOT/"public"/"host.js", media_type="application/javascript", headers={"Cache-Control":"no-store"})
+
 @app.get("/ready")
 def readiness():
     """Readiness check includes the primary datastore without leaking errors."""
     try:
         with SessionLocal() as db:
             db.execute(text("SELECT 1"))
-        return JSONResponse({"ok":True},headers=HEADERS)
+            storage = "postgresql" if db.get_bind().dialect.name == "postgresql" else "local"
+        return JSONResponse({"ok":True,"storage":storage},headers=HEADERS)
     except Exception:
         return JSONResponse({"ok":False},status_code=503,headers=HEADERS)
 

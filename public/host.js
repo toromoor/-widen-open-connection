@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const note = $("notice");
   let token = "";
+  let pilot = null;
   const requiredId = /^[0-9a-f-]{36}$/i;
   function write(message) { note.textContent = message; }
   async function request(path, method="GET", body) {
@@ -31,12 +32,22 @@
     if (!requiredId.test(id)) throw new Error("Invalid note reference.");
     return request("/api/host/messages/"+encodeURIComponent(id)+"/"+action,"POST",{});
   }
+  function controls() {
+    $("startPilot").disabled = !(pilot?.proof && pilot.status.writing==="paused" && $("moderatorReady").checked);
+    $("invite").disabled = !(pilot?.proof && pilot.status.writing==="moderated");
+  }
   async function refresh() {
+    pilot=null; controls();
+
     const statusResponse=await fetch("/api/status",{cache:"no-store",redirect:"error"});
     if(!statusResponse.ok) throw new Error("Room status unavailable.");
-    const [status,pending,reports]=await Promise.all([
-      statusResponse.json(),request("/api/host/pending"),request("/api/host/reports")
+    const readyResponse=await fetch("/ready",{cache:"no-store",redirect:"error"});
+    const [status,pending,reports,ready]=await Promise.all([
+      statusResponse.json(),request("/api/host/pending"),request("/api/host/reports"),readyResponse.json()
     ]);
+    pilot={status,proof:readyResponse.ok && ready.ok===true && ready.storage==="postgresql" &&
+      status.mode==="beta" && status.pilot_room==="cafe-au-lait" && status.invite_only===true};
+    controls();
     $("mode").textContent="Writing: "+status.writing+". Room: "+(status.pilot_room||"not restricted")+".";
     $("pending").replaceChildren();
     $("reports").replaceChildren();
@@ -61,7 +72,8 @@
     }
   }
   function lock() {
-    token=""; $("credential").value=""; $("desk").hidden=true;
+    token=""; pilot=null; $("credential").value=""; $("desk").hidden=true;
+    $("moderatorReady").checked=false; $("inviteOutput").textContent=""; controls();
     $("pending").replaceChildren(); $("reports").replaceChildren(); $("mode").textContent="";
   }
   $("unlock").addEventListener("submit",async e=>{
@@ -71,6 +83,26 @@
   });
   $("refresh").addEventListener("click",()=>refresh().catch(e=>write(e.message)));
   $("pause").addEventListener("click",async()=>{try{await request("/api/host/pause","POST",{});await refresh();write("Submissions paused.");}catch(e){write(e.message);}});
+  $("moderatorReady").addEventListener("change",controls);
+  $("startPilot").addEventListener("click",async()=>{
+    $("startPilot").disabled=true;
+    try {
+      await refresh();
+      if ($("startPilot").disabled) throw new Error("The pilot is not ready to open.");
+      await request("/api/host/resume","POST",{}); await refresh();
+      write("Invited submissions are open; every post still needs review.");
+    } catch(e) {write(e.message);}
+  });
+  $("invite").addEventListener("click",async()=>{
+    $("invite").disabled=true; $("inviteOutput").textContent="";
+    try {
+      await refresh();
+      if ($("invite").disabled) throw new Error("The pilot is not open.");
+      const data=await request("/api/host/invite-codes","POST",{});
+      $("inviteOutput").textContent="Single-use code. Share privately only: "+data.invite_code;
+    } catch(e) {write(e.message);}
+    finally {controls();}
+  });
   $("lock").addEventListener("click",()=>{lock();write("Host desk locked.");});
   addEventListener("pagehide",lock);
 })();

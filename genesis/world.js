@@ -23,6 +23,7 @@ function observe(){
  caption(left?'Fountain　/　Water':'Bakery　/　Fire',left?'What did the engine hide?':'Who tends the fire at midnight?',left?'Five pulses of water in twelve beats.':'Four pulses of fire in twelve beats.',[['Walk back',back],['Carry the rhythm',()=>{send({type:'observe',object:id},()=>{if(S.seen.length===2)go('cafe');else back()})}]])
 }
 function go(dest){hideLoom();
+ canvas.setAttribute('aria-label',({cafe:'Two cups sit beneath an arch overlooking the medina.',roof:'A rotating ring of fire under a circle of stars.',garden:'A courtyard and reflecting pool surrounded by arches.'})[dest]||'A moonlit square with a fountain on the left and a glowing bakery on the right.');
  if(dest==='garden'&&!S.solved)return;
  if(!still){$('seal').animate([{opacity:.82},{opacity:0}],{duration:850,easing:'ease-out'});veil=clock}
  document.body.classList.remove('gate');room=dest;side=pan=travel=aim=0;depart=1;locationChange=clock;dirty=true;

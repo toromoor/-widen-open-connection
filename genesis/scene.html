@@ -211,6 +211,7 @@ function gate(){hideLoom();
  room='street'; caption('The Night Souk　·　Public beta','The First Encounter','Follow the last bus. Find the beat that has no echo.',[['Step into the square',leave],['Common Loom ↗',()=>enterLoom()]]);
 }
 function leave(){
+ canvas.setAttribute('aria-label','The last bus leaves the square. A fountain stands on the left and a glowing bakery on the right.');
  if(phase!=='gate')return;document.body.classList.remove('gate');phase='leaving';start=clock;
  caption('Midnight','', '');if(still){depart=1;square()}else hiss()
 }

@@ -1,6 +1,8 @@
 const score=scoreLanguage(),openingId='95989661e6f4d5f39002a494',harp=$('harp');
 const loom={notes:[0,2,4,7,9,11,9,7,4,2,0,5],id:null,original:null,changed:false,loaded:false,epoch:0,playing:-1,angle:0,busy:false,kind:'',seq:0};
+const squareDescription=canvas.getAttribute('aria-label');
 function hideLoom(){
+ canvas.setAttribute('aria-label',squareDescription);
  document.body.classList.remove('loom');harp.hidden=true;loom.epoch++;
  if(ready&&location.pathname.startsWith("/loom")&&location.protocol!=='file:')history.replaceState(null,'','/')
 }
@@ -24,6 +26,7 @@ function setScore(row){
  loom.stru=score.interpret(loom.notes);harp.hidden=false;loomCaption();syncStrings();dirty=true
 }
 async function enterLoom(id){
+ canvas.setAttribute('aria-label','A luminous sculpture above the sea. Twelve adjustable strings change its shape and melody.');
  let e=++loom.epoch;
  panel.close();room='loom';phase='inside';pan=aim=travel=side=0;depart=1;loom.playing=-1;
  document.body.classList.remove('gate');document.body.classList.add('loom');loom.loaded=false;loom.id=null;loom.changed=false;harp.hidden=true;loomCaption();dirty=true;
@@ -74,11 +77,14 @@ function loomSound(){
  if(k%4===0)tone(loom.stru.pitch_hz[k]/2,0,.02)
 }
 function loomInfo(){
+ if(!loom.loaded)return notify('Loading the public score');
  openSheet('score','A melody in glass');
  line('p','Each of the twelve strings bends the same strand of light. Draw across them. Keep two notes where you found them to answer this score.');
  if(loom.id){
   line('small','No. '+loom.seq+' · '+sourceName(loom.kind)+' · declared');
-  line('p',loom.id===openingId?'The opening phrase was composed by ChatGPT for WIDEN.':'Signature fingerprint · '+loom.signer.slice(0,12));
+  if(loom.id===openingId)line('p','ChatGPT composed this opening phrase. Find its variation to hear what changes when the same notes trade places.');
+  if(loom.id==='2de24eec234d7debc478b2a8')line('p','ChatGPT composed both this variation and its parent. Every other beat stayed in place. The same twelve notes now trace a different figure.');
+  line('p','Signature fingerprint · '+loom.signer.slice(0,12));
   if(loom.parent!=='root')btn('Visit parent',()=>enterLoom(loom.parent));
   btn('Find variations',()=>loomGallery(loom.id));
   link('Score data',site+api+'?id='+loom.id)

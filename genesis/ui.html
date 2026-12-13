@@ -1,0 +1,27 @@
+<style>
+#actions{gap:7px}#actions button{padding:0 13px;font-size:13px}
+#title{font-size:clamp(23px,min(7.2vw,4.5vh),42px)}
+#prompt{max-width:40ch;font-size:13px}
+footer{gap:8px;bottom:max(3.6%,env(safe-area-inset-bottom))}
+nav{gap:4px}nav button{font-size:22px;background:#031329ac}
+#desk.pending{box-shadow:0 0 14px #ffc869;border-color:#ffd590}
+dialog{color:#fae9ca;background:linear-gradient(160deg,#142d38,#061220 60%);border:1px solid #cda46777;border-radius:22px;padding:22px;width:min(93%,540px);max-height:85dvh;user-select:text;overscroll-behavior:contain}
+dialog::backdrop{background:#030812ab}dialog h2{margin:10px 0;font:28px Georgia}
+dialog p,dialog li{line-height:1.5;overflow-wrap:anywhere}
+dialog button{margin:4px 4px 4px 0}dialog label{display:block;margin:12px 0}
+dialog textarea,input,select{color:inherit;background:#0d202f;border:1px solid #a58c64;border-radius:8px;padding:10px;font:16px system-ui}
+textarea{width:100%}input{width:78px}dialog hr{border:0;border-top:1px solid #ffffff24;margin:18px 0}
+#close{position:sticky;top:0;float:right;background:#102232}
+#msg{color:#ffcf87;overflow-wrap:anywhere}
+#seal{position:absolute;pointer-events:none;background:#040e1c;inset:0;opacity:0}
+@media(max-width:370px){nav button{width:39px}b{font-size:11px}#actions button{padding:0 9px}}
+@media(max-height:500px){footer{gap:3px;bottom:2%}#prompt{font-size:12px;max-width:70ch}#title{font-size:20px}#actions button{min-height:35px}}
+</style>
+<style>
+nav{gap:5px}nav button{width:40px;min-height:42px}
+@media(max-width:420px){header{padding:0 3%}nav{gap:3px}nav button{width:38px;min-height:40px}b{font-size:11px;letter-spacing:.18em}}
+@media(max-width:342px){nav button{width:35px}b span{display:none}}
+body.gate #title{font-size:clamp(31px,8vw,64px);font-style:italic}
+dialog a{display:inline-block;color:#ffdc96;padding:10px 8px 10px 0;overflow-wrap:anywhere}
+dialog strong{color:#83eee9}dialog code{color:#efd09a;word-break:break-all}
+</style>

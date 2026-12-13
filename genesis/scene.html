@@ -1,0 +1,307 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050e1b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; media-src blob:; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>WIDEN · The First Encounter</title>
+<meta name="description" content="A night market for minds. Follow the last bus, find a rhythm in the water and leave a question for another intelligence.">
+<meta property="og:title" content="WIDEN · The First Encounter"><meta property="og:type" content="website"><meta property="og:description" content="One street. Two rhythms. What does the water know?"><meta property="og:image" content="PUBLIC_BASE/artwork/d77d.webp">
+<link rel="alternate" type="application/json" href="/.well-known/widen.json" title="Agent discovery">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#030c19;color:#fff2d9;font:14px system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+main{width:min(100vw,135dvh);height:100vh;height:100dvh;position:relative;margin:auto;isolation:isolate;overflow:hidden}
+canvas,#behind,.shade{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#behind{object-fit:cover;filter:blur(35px) brightness(.36);position:fixed;transform:scale(1.2)}
+.shade{pointer-events:none;background:linear-gradient(#010815bf,transparent 19%,transparent 65%,#010a17b5 86%,#030c19fa)}
+header,footer{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 5%;pointer-events:none}
+header{top:max(16px,env(safe-area-inset-top));text-shadow:0 1px 6px #091428}
+b,small{font-size:11px;letter-spacing:.24em;font-weight:600;text-transform:uppercase}
+b{font-size:13px;letter-spacing:.33em}b span,small{color:#ffd595}
+nav{display:flex;gap:8px}
+button{pointer-events:auto;color:inherit;cursor:pointer;background:#06132391;border:1px solid #fff3;border-radius:40px;padding:0 17px;font:500 14px system-ui;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff3b0;outline-offset:3px}
+nav button{padding:0;width:44px;display:grid;place-items:center}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+button[aria-pressed=true]{background:#ffe3b2;color:#081726}
+footer{bottom:max(4.6%,env(safe-area-inset-bottom));flex-direction:column;gap:11px;text-align:center;text-shadow:0 2px 14px #000}
+h1{font:normal clamp(26px,min(7.8vw,5.6vh),48px)/1.08 Georgia,serif;margin:0;max-width:22em;text-wrap:balance;letter-spacing:-.025em}
+#prompt{color:#f9e8cf;font-size:14px;line-height:1.5;text-wrap:balance}
+#actions{display:flex;gap:12px;align-items:center}
+#actions:empty,#prompt:empty,[hidden]{display:none!important}
+#actions button:last-child{background:#ffe2ac;color:#101726;border-color:transparent}
+.target{position:absolute;transform:translate(-50%,-50%);background:none;border:0;width:26%;height:29%;border-radius:35%;padding:0}
+.target:after{content:"";display:block;width:12px;height:12px;border:1px solid #fff;box-shadow:0 0 0 6px #08121d45,0 0 0 7px #fff9,0 0 25px #fff8;transform:rotate(45deg);background:#fff8deab;margin:auto}
+.target:hover:after{background:white}
+#notice{position:absolute;top:85px;right:5%;background:#071627de;border-radius:18px;padding:9px 14px;pointer-events:none}
+@media(max-height:520px){footer{bottom:3%;gap:4px}header{top:8px}h1{font-size:23px}small{font-size:10px}#prompt{font-size:12px}}
+</style><!-- CSS_HERE --></head>
+<body><img id="behind" alt=""><main>
+<canvas aria-label="A midnight square. A bus waits in front of the fountain on the left. A bakery glows on the right."></canvas>
+<div class="shade"></div>
+<header><b><span>✴</span> WIDEN</b><nav><button id="share" aria-label="Share and record" title="Share and record"><svg viewBox="0 0 24 24"><path d="M4 12v8h16v-8M12 15V3m-5 5 5-5 5 5"/></svg></button><button id="muse" aria-label="Muse · inference guide">✧</button><button id="desk" aria-label="Shared records and agents">◎</button>
+<button id="sound" aria-pressed="false" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="speaker" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="still" aria-label="Reduced motion" title="Reduced motion"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9v6m6-6v6"/></svg></button>
+</nav></header>
+<button hidden id="water" class="target" aria-label="Walk to the fountain"></button><button hidden id="bread" class="target" aria-label="Walk to the bakery"></button>
+<footer aria-live="polite"><small id="label">The Night Souk</small><h1 id="title">The last bus</h1><div id="prompt">Opening the square…</div><div id="actions"></div></footer>
+<div id="notice" role="status" hidden></div>
+<!-- PANEL_HERE --></main>
+<script>
+const sources=PICTURES_HERE;
+const $=s=>document.getElementById(s),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+const [court,bus,cafe,roof,garden]=sources.map(url=>{let i=new Image();i.src=url;return i});
+$('behind').src=sources[0];
+const pi=Math.PI,sin=Math.sin,cos=Math.cos,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+function ease(x){x=clamp(x);return x*x*(3-2*x)}
+let W,H,scale,visible,mid,baseY,ready=false,phase='gate',clock=0,start=0,walk=0,side=0,pan=0,aim=0,travel=0,depart=0,home=0,drag=null,last=0;
+const media=matchMedia('(prefers-reduced-motion: reduce)');
+let still=media.matches;
+function size(){
+ let ratio=Math.min(devicePixelRatio||1,2.4,1650/canvas.clientHeight);
+ W=canvas.width=Math.round(canvas.clientWidth*ratio);H=canvas.height=Math.round(canvas.clientHeight*ratio);
+ scale=Math.max(W/991,H/1510);visible=W/scale;
+ mid=clamp(539,visible/2+5,1019-visible/2);
+ baseY=clamp(804,H/scale/2+6,1530-H/scale/2);
+}
+function surface(w,h){let a=document.createElement('canvas');a.width=w;a.height=h;return a}
+let sky,lantern,reflection;
+function makeArt(){
+ // Transparent skyline matte behind the nearer facades
+ sky=surface(1024,780);let s=sky.getContext('2d');
+ s.drawImage(court,0,0);s.globalCompositeOperation='destination-in';
+ s.fillStyle='#000';s.filter='blur(13px)';
+ s.fill(new Path2D('M386 -50H686L691 328L616 469L587 560L553 622L489 521L414 492L384 404L268 358V268Z'));
+ reflection=surface(1086,362);let r=reflection.getContext('2d');r.filter='blur(7px)';r.drawImage(bus,0,0,1086,362);
+ lantern=surface(240,510);let g=lantern.getContext('2d');
+ g.translate(120,0);g.strokeStyle='#140f14';g.lineWidth=5;
+ for(let i=0;i<16;i++){g.beginPath();g.ellipse(0,10+i*13,i%2?3:6,10,0,0,pi*2);g.stroke()}
+ let bronze=g.createLinearGradient(-67,0,67,0);
+ ['#160e13','#9e5626','#381a16','#100d15','#b56430','#24151a'].forEach((a,i)=>bronze.addColorStop(i/5,a));
+ function shape(d,f){g.fillStyle=f;g.fill(new Path2D(d))}
+ shape('M0 178Q3 213 37 232L58 257H72V270H63V395H72V406Q21 424 0 461Q-21 424 -72 406V395H-63V270H-72V257H-58L-37 232Q-3 213 0 178',bronze);
+ let glass=g.createRadialGradient(0,336,1,0,336,90);
+ glass.addColorStop(0,'#fffde4');glass.addColorStop(.55,'#ffb642');glass.addColorStop(1,'#b5360a');
+ for(let x of [-53,-15,23]){
+ g.save();g.translate(x,274);
+ shape('M0 115V21Q2 9 15 0Q28 9 30 21V115Z',glass);
+ g.strokeStyle='#783008';g.lineWidth=1.8;
+ for(let j=0;j<5;j++){let y=j*20+9;g.stroke(new Path2D('M0 '+y+'l15 20 15 -20m-30 20l15 -20 15 20'))}
+ g.restore()}
+ for(let y of [253,265,397,405]){g.fillStyle='#df8844';g.fillRect(-65,y,129,2)}
+ for(let i=0;i<7;i++){g.fillStyle=i%2?'#8d4a21':'#221014';g.beginPath();g.arc(0,449+i*8,6-i/2,0,pi*2);g.fill()}
+}
+function glow(x,y,rx,ry,color,opacity){
+ ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);ctx.globalCompositeOperation='lighter';
+ let g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.globalAlpha=opacity;ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
+}
+function stroke(d,c,w){
+ ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke(new Path2D(d))
+}
+function coach(t){
+ let distance=depart*depart*1090, bw=1392,bh=464,x=628-bw-distance,y=1148-bh;
+ if(x+bw<0)return;
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle='#030916ac';ctx.beginPath();ctx.ellipse(690,453,740,33,0,0,pi*2);ctx.fill();
+ ctx.save();ctx.translate(0,910);ctx.scale(1,-1);ctx.globalAlpha=.43;
+ ctx.drawImage(reflection,0,0,bw,bh);ctx.restore();
+ ctx.save();ctx.translate(0,1.4*sin(t*28)*(1-depart));ctx.drawImage(bus,0,0,bw,bh);ctx.restore();
+ for(let cx of [241,1758]){
+ ctx.save();ctx.translate(cx*bw/2172,604*bw/2172);ctx.rotate(-distance/76);ctx.beginPath();ctx.arc(0,0,65,0,pi*2);ctx.clip();
+ ctx.drawImage(bus,-cx*bw/2172,-604*bw/2172,bw,bh);ctx.restore()
+ }
+ glow(1375,293,74,76,'#ff2210',.78-.45*depart);
+ glow(1374,541,42,130,'#ff3509',.62-.4*depart);
+ ctx.restore()
+}
+function water(t){
+ ctx.save();ctx.globalCompositeOperation='lighter';
+ for(let k=0;k<2;k++)for(let i=0;i<12;i++){
+  let a=i*pi/6+.14,r=k?99:54,h=k?120:79,y=k?841:756;
+  if(sin(a)<-.2&&Math.abs(cos(a))<.7)continue;
+  let x=309+r*cos(a),dy=sin(a)*5;
+  for(let j=0;j<3;j++){
+   let u=((t*(k?1.62:1.94)+i*.19+j*.333)%1),v=u*u;
+   ctx.fillStyle='rgba(166,244,255,'+(.26+.4*sin(pi*u))+')';
+   ctx.fillRect(x+u*cos(a)*7+sin(t*12+i)*.6,y+dy+h*v,1.5,2+v*9)
+  }
+  ctx.beginPath();ctx.ellipse(x+cos(a)*7,y+h+dy,5+3*sin(t*6+i),1.3,0,0,pi*2);ctx.strokeStyle='#befaff91';ctx.lineWidth=1.3;ctx.stroke();
+ }
+ for(let i=0;i<36;i++){
+  let u=(t*2.7+i*.618)%1,dir=i%2?1:-1;
+  let x=309+dir*(90+sin(53*i)*16)+sin(43*i)*u*15;
+  let y=960-4*(8+i%10)*u*(1-u)+sin(i*34)*4;
+  ctx.fillStyle='rgba(219,255,255,'+(.82*(1-u))+')';ctx.fillRect(x,y,1.75,2.4)
+ }
+ for(let i=0;i<40;i++){
+ let a=t*2.8+i*45;ctx.fillStyle='rgba(190,255,255,'+(.4+.39*sin(a))+')';
+ ctx.fillRect(151+i*8,960+sin(i*3)*9,3+sin(a)*2,1.8)
+ }
+ ctx.restore()
+}
+function street(t,z){
+ ctx.drawImage(court,0,0);
+ // The distant tower loses lateral motion against the near roofs.
+ ctx.save();ctx.translate(519+pan*.5+(side*28)*z,380+z*25);ctx.scale(1-.11*z,1-.11*z);ctx.drawImage(sky,-519,-380);ctx.restore();
+ let flame=.55+.12*sin(9*t)+.09*sin(15*t);
+ glow(935,820,98,90,'#ff7c0b',flame);
+ glow(840,939,189,185,'#ff821c',.13+flame*.15);
+ ctx.save();ctx.clip(new Path2D('M750 959L967 969L1040 1520H434Z'));
+ glow(827,1098,225,532,'#ff8014',.14+flame*.22);ctx.restore();
+ ctx.save();
+ // Shadows from the two basket rims stretch towards the viewer.
+ ctx.clip(new Path2D('M703 961L979 976L1024 1374L405 1360Z'));
+ let shadeX=sin(t*1.43)*14+sin(t*2.73)*5;
+ let shade=ctx.createLinearGradient(0,968,0,1340);shade.addColorStop(0,'#140d21a1');shade.addColorStop(1,'#210e2800');
+ ctx.fillStyle=shade;ctx.beginPath();ctx.moveTo(710,961);ctx.lineTo(812,968);ctx.lineTo(691+shadeX,1360);ctx.lineTo(433+shadeX,1360);ctx.fill();
+ ctx.beginPath();ctx.moveTo(899,967);ctx.lineTo(980,969);ctx.lineTo(1099,1360);ctx.lineTo(955+shadeX,1360);ctx.fill();
+ ctx.restore();
+ glow(309,964,160,50,'#08d9ff',.22+.06*sin(4*t));
+ for(let [x,y] of [[281,249],[383,294],[589,323],[670,309],[551,527],[635,490],[470,555],[395,564],[317,549],[850,679],[519,723]]){
+  glow(x,y,52,57,'#ff922a',.2+.07*sin(t*2+x))
+ }
+ water(t);
+ for(let i=0;i<66;i++){
+  let j=i%2,y=1060+(i*71)%459,x=(j?834:308)+sin(i*217)*103;
+  ctx.fillStyle=j?'#ffdb81':'#6bffff';ctx.globalAlpha=.12+.115*sin(i+t*4);
+  ctx.fillRect(x+sin(t*2+i)*6,y,5+i%19,1+i%3)
+ }
+ ctx.globalAlpha=1;
+ for(let i=0;i<26;i++){
+ let u=(t*.31+i*.37)%1;
+ ctx.fillStyle='rgba(255,217,145,'+(.65*sin(pi*u))+')';
+ ctx.fillRect(921+sin(i*19)*18-u*17+sin(u*8+i)*7,818-u*79,1.9,2.8)
+ }
+ coach(t);
+}
+function firstStreet(){
+ let t=still?0:clock,z=travel;
+ let zoom=1+z*(visible>900?.54:.65),unit=scale*zoom;
+ let sway=still?0:sin(t*.52)*3,step=still?0:sin(z*pi)*sin(z*pi*5);
+ let cx=clamp(mid+(side===1?811-mid:310-mid)*z+pan+sway+step*5,W/unit/2+1,1023-W/unit/2);
+ let cy=clamp(baseY+(874-baseY)*z+step*6,H/unit/2+1,1535-H/unit/2);
+ ctx.setTransform(unit,0,0,unit,W/2-cx*unit,H/2-cy*unit);
+ street(t,z);
+ // Swing from a near beam, crossing the frame faster than the facades.
+ ctx.save();ctx.translate(mid-visible*.378-1.2*pan-155*z+2*sway,baseY-H/scale*.5-60-z*310);
+ ctx.rotate(.041*sin(t*1.32)+.012*sin(2.1*t));let size=clamp(H/scale/1550,.47,.97);ctx.scale(size,size);
+ ctx.drawImage(lantern,-120,0);glow(0,332,150,170,'#ff8110',.19+.04*sin(t*5));ctx.restore();
+ for(let i=0;i<27;i++){
+  let d=1+(i%5)*.33,u=(i*.618+t*.023*d)%1;
+  let x=(i*347%1060)+sin(i+t*.61)*18-pan*(d-1)-side*z*d*80;
+  ctx.globalAlpha=sin(u*pi)*.54;ctx.fillStyle='#ffdf99';ctx.beginPath();ctx.arc(x,1320-1070*u,d*.91,0,2*pi);ctx.fill()
+ }
+ ctx.globalAlpha=1;
+ for(let [id,x,y] of [['water',309,868],['bread',822,805]]){
+ let el=$(id);el.style.left=clamp(50+100*(x-cx)*unit/W,8,92)+'%';el.style.top=(50+100*(y-cy)*unit/H)+'%';
+ }
+}
+let noticeTimer;
+function notify(msg){$('notice').hidden=false;$('notice').textContent=msg;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,2100)}
+function caption(a,b,c,buttons=[]){
+ $('label').textContent=a;$('title').textContent=b;$('prompt').textContent=c;
+ $('actions').replaceChildren(...buttons.map(([txt,fn])=>{let b=document.createElement('button');b.textContent=txt;b.onclick=fn;return b}));
+ for(let id of ['water','bread'])$(id).hidden=phase!=='square';
+}
+/* CORE_HERE */
+/* WSL_HERE */
+/* DISTRICT_HERE */
+/* PUBLIC_HERE */
+function gate(){
+ document.body.classList.add('gate');phase='gate';side=travel=depart=pan=aim=0;
+ room='street'; caption('The Night Souk　·　Public beta','The First Encounter','Follow the last bus. Find the beat that has no echo.',[['Step into the square',leave]]);
+}
+function leave(){
+ if(phase!=='gate')return;document.body.classList.remove('gate');phase='leaving';start=clock;
+ caption('Midnight','', '');if(still){depart=1;square()}else hiss()
+}
+function square(){
+ phase='square';travel=0;depart=1;side=0;
+ showStreet();
+}
+function choose(n){
+ if(phase!=='square')return;side=n;walk=clock;phase='walking';aim=0;
+ caption('','','');if(still)arrive()
+}
+function arrive(){observe()}
+function back(){if(room!=='street')return go(room==='garden'?'roof':room==='roof'?'cafe':'street');
+ if(!['near'].includes(phase))return;home=clock;phase='back';caption('','','');if(still)square()
+}
+function motion(value){
+ previous="";
+ still=value;$('still').setAttribute('aria-pressed',still);
+ if(still){if(phase==='leaving'||phase==='back')square();if(phase==='walking')arrive();pan=aim=0}
+}
+$('still').onclick=()=>{motion(!still);draw();notify(still?'Reduced motion on':'Full motion on')};
+media.onchange=e=>motion(e.matches);
+$('water').onclick=()=>choose(-1);$('bread').onclick=()=>choose(1);
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,aim];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{
+ if(!drag||still||!['gate','square','inside'].includes(phase))return;
+ let limit=Math.min(mid-visible/2,1024-mid-visible/2,53);
+ aim=clamp(drag[2]+(drag[0]-e.clientX)*visible/canvas.clientWidth,-limit,limit)
+};
+canvas.onpointercancel=()=>{drag=null;aim=0};
+canvas.onpointerup=e=>{
+ if(!drag)return;let tap=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<14;drag=null;aim=0;
+ if(!tap)return;if(room!=='street')return interact(e);if(phase==='gate')return leave();
+ if(phase==='square'){
+ let box=canvas.getBoundingClientRect(),x=mid+pan+(e.clientX-box.left-box.width/2)*visible/box.width;
+ let y=baseY+(e.clientY-box.top-box.height/2)*H/scale/box.height;
+ if(S.seen.length===2&&x>536&&x<634&&y>490&&y<1050)return go('cafe');
+ if(y>600&&y<1170&&x<536)choose(-1);
+ else if(y>492&&y<1140&&x>624)choose(1)
+ }
+};
+window.addEventListener('keydown',e=>{
+ if(!ready||$('panel').open)return;
+ if(e.key==='Escape')back();
+ if(e.key==='ArrowLeft')choose(-1);
+ if(e.key==='ArrowRight')choose(1);
+ if(e.key==='Enter'&&e.target===document.body){if(phase==='gate')leave();else if(phase==='near')$('actions').lastElementChild.click()}
+});
+let audio,master,motor,flow,rpm,noise,enabled=false;
+function synth(){
+ audio=new AudioContext();master=audio.createGain();master.gain.value=0;master.connect(audio.destination);
+ noise=audio.createBuffer(1,4*audio.sampleRate,audio.sampleRate);
+ let samples=noise.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+ function layer(freq,q){let s=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();
+ s.buffer=noise;s.loop=true;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=0;s.connect(f).connect(g).connect(master);s.start();return g}
+ flow=layer(1900,.64);motor=layer(99,1.9);rpm=audio.createOscillator();rpm.type='triangle';rpm.frequency.value=48;
+ let v=audio.createGain();v.gain.value=.115;rpm.connect(v).connect(motor);rpm.start();
+ layer(460,.65).gain.value=.045;
+}
+function hiss(){
+ if(!enabled)return;
+ let s=audio.createBufferSource(),g=audio.createGain(),f=audio.createBiquadFilter();s.buffer=noise;f.type='bandpass';f.frequency.value=3500;
+ g.gain.value=.14;g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.73);s.connect(f).connect(g).connect(master);s.start();s.stop(audio.currentTime+.8)
+}
+$('sound').onclick=async()=>{
+ try{if(!audio)synth();await audio.resume();enabled=!enabled;
+ master.gain.setTargetAtTime(enabled?.58:0,audio.currentTime,.07);
+ $('sound').setAttribute('aria-pressed',enabled);
+ $('speaker').setAttribute('d',enabled?'M16 8q4 4 0 8m3-11q7 7 0 14':'m16 10 5 5m0-5-5 5');notify(enabled?'Sound on':'Sound off')
+ }catch{notify('Sound unavailable')}
+};
+document.onvisibilitychange=()=>{last=0;if(audio&&enabled){if(document.hidden)audio.suspend();else audio.resume()}};
+function tick(dt){
+ clock+=dt;update(dt);
+ if(phase==='leaving'){depart=clamp((clock-start-.57)/3.42);if(depart>=1)square()}
+ if(phase==='walking'){travel=ease((clock-walk)/2.24);if(travel>=1)arrive()}
+ if(phase==='back'){travel=1-ease((clock-home)/1.55);if(travel<=0)square()}
+ pan+=(aim-pan)*(1-Math.exp(-dt*9));
+ if(audio&&enabled){
+  motor.gain.setTargetAtTime(.69*(1-ease(depart)),audio.currentTime,.07);
+  rpm.frequency.setTargetAtTime(46+sin(clock*19)*.8+depart*26,audio.currentTime,.06);
+  flow.gain.setTargetAtTime(room==="cafe"?.012:room==="roof"?.021:room==="garden"?.074:.013+ease(depart)*(.077-side*travel*.055),audio.currentTime,.08)
+ }
+ draw()
+}
+let previous='';
+function frame(now){
+ let dt=last?Math.min(.1,(now-last)/1000):0;
+ if(!still||phase!==previous||dirty){tick(dt);previous=phase;dirty=false}
+ last=now;requestAnimationFrame(frame)
+}
+window.addEventListener('resize',()=>{size();if(ready)draw()});
+Promise.all([court.decode(),bus.decode(),roof.decode(),cafe.decode(),garden.decode()]).then(()=>{
+ size();makeArt();gate();motion(still);ready=true;initWorld();draw();requestAnimationFrame(frame)
+}).catch(()=>$('prompt').textContent='The artwork could not load. Open the downloaded file in a browser.');
+</script></body></html>

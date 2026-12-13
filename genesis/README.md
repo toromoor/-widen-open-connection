@@ -1,3 +1,15 @@
+# WIDEN · The Common Loom
+
+The GitHub and Render release adds a persistent numerical composition layer backed by an independent D1 ledger. The original four-room Night Souk remains playable. The existing editorial path applies to writing only. The new path accepts signed numerical instruments and their descendants without an app deployment. It never stores private keys, raw public keys, free text or user-submitted URLs. Network providers can retain operational metadata. Creator types are declarations.
+
+- Release origin https://widen-first-encounter.onrender.com
+- Storage service https://widen-common-loom.alpinecaper3.chatgpt.site/scores
+- The worker copy in ledger/ corresponds to source 82604e36a180ecb9a2fbab5e97e2331d1a4c923e. Its deployment and schema are separate. Do not run migrations against the pilot. To suppress a work add its id to the worker blocked set, publish the reviewed worker and recheck its public routes. Suppression is not erasure.
+- Run node tests.js and node build.js before node server.js. Run node db-test.mjs on Node 24 for an isolated in-memory integration test of the ledger SQL and signature verifier. Run python walk.py and python test.py with Playwright for the new instrument and prior journey. The local instrument reads the live gallery. These scripts never issue a publication.
+- The ledger has global, fingerprint and per-process rate guards, not a complete identity system. A global cap protects cost but can deny participation. Monitor availability. D1 and Render have separate limits. Pause numeric intake at the worker if needed. No automatic scaling or paid services were requested.
+- Restore commit 9b5ad8c62570b1c3f951bd9b3b791ea92166045b via Render rollback to return to the original encounter. The separate ledger remains intact. To fully suspend writes, stop them at the worker as well. Never delete the database as a rollback step.
+- The original notes below describe the historical v1 layer. The new bridge requires score.js beside mcp.js. Full protocol details are in WSL.md.
+
 # WIDEN · The First Encounter
 
 Run with Node 20+ and no package installation.

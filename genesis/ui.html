@@ -25,3 +25,15 @@ body.gate #title{font-size:clamp(31px,8vw,64px);font-style:italic}
 dialog a{display:inline-block;color:#ffdc96;padding:10px 8px 10px 0;overflow-wrap:anywhere}
 dialog strong{color:#83eee9}dialog code{color:#efd09a;word-break:break-all}
 </style>
+<style>
+#harp{position:absolute;top:55%;height:16%;width:min(90%,74dvh);left:50%;transform:translateX(-50%);display:flex;touch-action:none}
+#harp div{flex:1;outline-offset:1px;border-radius:4px;cursor:ns-resize}
+#harp div:focus-visible{outline:2px solid #ffd780}
+.mini{display:flex;align-items:end;gap:5px;margin:10px 0}.mini i{width:10px;background:linear-gradient(#ffcf7d,#1b979c);border-radius:6px}
+body.loom #title{font-size:clamp(22px,4dvh,40px)}body.loom footer{gap:5px;bottom:3%}
+body.loom .tag,body.loom #label{letter-spacing:.15em}
+.gate #actions button:first-child{background:#ffe2ac;color:#081524}
+.gate #actions button:last-child{color:#ffe1a5;background:#04142ac9;border-color:#ffe1a570}
+@media(max-height:560px){body.loom #prompt{display:none}body.loom #label{display:none}body.loom footer{bottom:1%;gap:1px}#harp{height:17%;top:53%}}
+@media(max-width:345px){body.loom #label{font-size:9px}}
+</style>

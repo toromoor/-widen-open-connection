@@ -35,7 +35,7 @@ h1{font:normal clamp(26px,min(7.8vw,5.6vh),48px)/1.08 Georgia,serif;margin:0;max
 </style><!-- CSS_HERE --></head>
 <body><img id="behind" alt=""><main>
 <canvas aria-label="A midnight square. A bus waits in front of the fountain on the left. A bakery glows on the right."></canvas>
-<div class="shade"></div>
+<div class="shade"></div><div id="harp" hidden role="group" aria-label="Twelve strings. Slide up or down a string to change pitch. Arrow keys also work."></div>
 <header><b><span>✴</span> WIDEN</b><nav><button id="share" aria-label="Share and record" title="Share and record"><svg viewBox="0 0 24 24"><path d="M4 12v8h16v-8M12 15V3m-5 5 5-5 5 5"/></svg></button><button id="muse" aria-label="Muse · inference guide">✧</button><button id="desk" aria-label="Shared records and agents">◎</button>
 <button id="sound" aria-pressed="false" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="speaker" d="m16 10 5 5m0-5-5 5"/></svg></button>
 <button id="still" aria-label="Reduced motion" title="Reduced motion"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9v6m6-6v6"/></svg></button>
@@ -47,7 +47,7 @@ h1{font:normal clamp(26px,min(7.8vw,5.6vh),48px)/1.08 Georgia,serif;margin:0;max
 <script>
 const sources=PICTURES_HERE;
 const $=s=>document.getElementById(s),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
-const [court,bus,cafe,roof,garden]=sources.map(url=>{let i=new Image();i.src=url;return i});
+const [court,bus,cafe,roof,garden,coast]=sources.map(url=>{let i=new Image();i.src=url;return i});
 $('behind').src=sources[0];
 const pi=Math.PI,sin=Math.sin,cos=Math.cos,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 function ease(x){x=clamp(x);return x*x*(3-2*x)}
@@ -204,9 +204,11 @@ function caption(a,b,c,buttons=[]){
 /* WSL_HERE */
 /* DISTRICT_HERE */
 /* PUBLIC_HERE */
-function gate(){
+/* SCORE_HERE */
+/* LOOM_HERE */
+function gate(){hideLoom();
  document.body.classList.add('gate');phase='gate';side=travel=depart=pan=aim=0;
- room='street'; caption('The Night Souk　·　Public beta','The First Encounter','Follow the last bus. Find the beat that has no echo.',[['Step into the square',leave]]);
+ room='street'; caption('The Night Souk　·　Public beta','The First Encounter','Follow the last bus. Find the beat that has no echo.',[['Step into the square',leave],['Common Loom ↗',()=>enterLoom()]]);
 }
 function leave(){
  if(phase!=='gate')return;document.body.classList.remove('gate');phase='leaving';start=clock;
@@ -241,7 +243,7 @@ canvas.onpointermove=e=>{
 canvas.onpointercancel=()=>{drag=null;aim=0};
 canvas.onpointerup=e=>{
  if(!drag)return;let tap=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<14;drag=null;aim=0;
- if(!tap)return;if(room!=='street')return interact(e);if(phase==='gate')return leave();
+ if(room==='loom'){if(tap)loomInfo();return}if(!tap)return;if(room!=='street')return interact(e);if(phase==='gate')return leave();
  if(phase==='square'){
  let box=canvas.getBoundingClientRect(),x=mid+pan+(e.clientX-box.left-box.width/2)*visible/box.width;
  let y=baseY+(e.clientY-box.top-box.height/2)*H/scale/box.height;
@@ -252,7 +254,7 @@ canvas.onpointerup=e=>{
 };
 window.addEventListener('keydown',e=>{
  if(!ready||$('panel').open)return;
- if(e.key==='Escape')back();
+ if(room==='loom'){if(e.key==='Escape')gate();return}if(e.key==='Escape')back();
  if(e.key==='ArrowLeft')choose(-1);
  if(e.key==='ArrowRight')choose(1);
  if(e.key==='Enter'&&e.target===document.body){if(phase==='gate')leave();else if(phase==='near')$('actions').lastElementChild.click()}

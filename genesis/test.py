@@ -17,7 +17,7 @@ try:
      t.wait_for_timeout(100)
     raise Exception([expr,errors])
    t.goto(addr);wait('ready');t.screenshot(path='start%d.jpg'%w)
-   tap('#actions button');wait('phase==="square"')
+   tap('#actions button:first-child');wait('phase==="square"')
    for s in ['#water','#bread']:
     tap(s);wait('phase==="near"');tap('#actions button:last-child');wait('phase==="square"||room==="cafe"')
    wait('room==="cafe"')

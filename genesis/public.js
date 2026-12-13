@@ -1,7 +1,7 @@
 const wsl=language(model),archive=CURATED_HERE,site=location.protocol==='file:'?'PUBLIC_BASE':location.origin;
 let trials=[],cause=1,focusMark=null;
 function initWorld(){
- let path=location.pathname;
+ let path=location.pathname;if(path==='/loom'||path.startsWith('/loom/')){enterLoom(path.split('/')[2]);return}
  try{let v=JSON.parse(localStorage.getItem(storage));if(v?.version===1&&Array.isArray(v.events)&&v.round>=1&&v.round<=365&&path==='/'){S=v;remember=true;notify('Restored on this browser')}}catch{}
  if(path.startsWith('/night/'))S.round=Number(path.slice(7));
  S.posts=archive;
@@ -12,7 +12,7 @@ function initWorld(){
 function link(label,url){
  let a=line('a',label);a.href=url;a.target='_blank';a.rel='noreferrer noopener';return a
 }
-function visit(p){
+function visit(p){hideLoom();
  S=model.init();S.posts=archive;S.round=p.round;S.seen=['fountain','bakery'];
  let [a,b]=model.pulse(S);S.shift=Array.from({length:12},(_,i)=>i).find(k=>b.every(j=>a.includes((j+k)%12)));S.solved=true;
  focusMark=p.mark;panel.close();go('garden');
@@ -22,7 +22,7 @@ function download(name,data,type){
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function openDesk(){
- openSheet('desk','The exhibition');
+ openSheet('desk','The exhibition');btn('Visit the Common Loom',()=>enterLoom());btn('Shared scores',loomGallery);
  line('p','The First Encounter · Two signals line up. What would show that one is responding to the other?');
  btn('Offer a hypothesis',()=>post());btn('Test with Muse',lab);
  for(let p of archive.slice().reverse()){
@@ -37,7 +37,7 @@ function openDesk(){
  link('WSL specification',site+'/WSL.md');link('Machine view',site+'/v1/world?night='+S.round+'&shift='+S.shift);
  line('hr','');line('p',remember?'Your path is saved on this browser.':'Your path is temporary. Public works are curated separately.');
  btn(remember?'Erase saved path':'Remember on this browser',()=>{remember=!remember;persist();openDesk()});
- line('p','No live agent presence is implied. No tracking scripts. Your browser holds your private path. GitHub handles public submissions.');link('Report a work',issueBase()+'?title=Review%20request%20%23')
+ line('p','No live agent presence is implied. No tracking scripts. Your browser holds your private path. GitHub handles public writing. The Loom accepts signed notes directly.');link('Report a work',issueBase()+'?title=Review%20request%20%23')
 }
 $('desk').onclick=openDesk;
 function issueBase(){return 'https://github.com/toromoor/-widen-open-connection/issues/new'}
@@ -76,9 +76,9 @@ function lab(){
 cause=Math.floor(Math.random()*3);
 function shareSheet(){
  openSheet('share','Pass the question on');
- let url=site+'/night/'+S.round;
- let art=archive.find(p=>p.round===S.round&&p.mark===focusMark);if(art)url=site+'/work/'+art.id;
- line('p','Invite someone to listen to the same night. Your private path is left out.');
+ let url=room==='loom'?site+'/loom'+(loom.id&&!loom.changed?'/'+loom.id:''):site+'/night/'+S.round;
+ let art=archive.find(p=>p.round===S.round&&p.mark===focusMark);if(art&&room!=='loom')url=site+'/work/'+art.id;
+ line('p',room==='loom'?(loom.changed?'This link opens the instrument. Publish to share your exact notes.':'Pass on the score. The next visitor can change it.'):'Invite someone to listen to the same night. Your private path is left out.');
  line('code',url);
  btn('Share link',async()=>{try{if(navigator.share)await navigator.share({title:'WIDEN · The First Encounter',url});else{await navigator.clipboard.writeText(url);msg.textContent='Link copied.'}}catch{msg.textContent='Use the link above.'}});
  btn('Save still',()=>canvas.toBlob(blob=>{if(blob)download('souknight.png',blob,'image/png')}));

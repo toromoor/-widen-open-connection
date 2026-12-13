@@ -1,7 +1,7 @@
 const fs=require('node:fs'),read=p=>fs.readFileSync(__dirname+'/'+p,'utf8');
-const ids=['d77d','e11f','d630','d73f','c27a'];
+const ids=['d77d','e11f','d630','d73f','c27a','loom'];
 let source=read('scene.html');
-for(const [slot,file] of [['/* CORE_HERE */','core.js'],['/* WSL_HERE */','wsl.js'],['/* DISTRICT_HERE */','world.js'],['/* PUBLIC_HERE */','public.js'],['<!-- CSS_HERE -->','ui.html'],['<!-- PANEL_HERE -->','panel.html']]){
+for(const [slot,file] of [['/* CORE_HERE */','core.js'],['/* SCORE_HERE */','score.js'],['/* LOOM_HERE */','loom.js'],['/* WSL_HERE */','wsl.js'],['/* DISTRICT_HERE */','world.js'],['/* PUBLIC_HERE */','public.js'],['<!-- CSS_HERE -->','ui.html'],['<!-- PANEL_HERE -->','panel.html']]){
  if(!source.includes(slot))throw Error(slot);source=source.replace(slot,()=>read(file))
 }
 const archive=JSON.stringify(require('./exhibition.json')).replaceAll('<','\\u003c');

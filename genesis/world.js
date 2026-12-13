@@ -22,7 +22,7 @@ function observe(){
  travel=1;phase='near';let left=side<0,id=left?'fountain':'bakery';
  caption(left?'Fountain　/　Water':'Bakery　/　Fire',left?'What did the engine hide?':'Who tends the fire at midnight?',left?'Five pulses of water in twelve beats.':'Four pulses of fire in twelve beats.',[['Walk back',back],['Carry the rhythm',()=>{send({type:'observe',object:id},()=>{if(S.seen.length===2)go('cafe');else back()})}]])
 }
-function go(dest){
+function go(dest){hideLoom();
  if(dest==='garden'&&!S.solved)return;
  if(!still){$('seal').animate([{opacity:.82},{opacity:0}],{duration:850,easing:'ease-out'});veil=clock}
  document.body.classList.remove('gate');room=dest;side=pan=travel=aim=0;depart=1;locationChange=clock;dirty=true;
@@ -30,7 +30,7 @@ function go(dest){
  phase='inside';describe();draw()
 }
 function describe(){
- if(room==='cafe')caption('Café au Lait　·　Night '+S.round,'Which drop has no echo?', 'Tap a cup to hear its rhythm with sound on. Touch the arch to climb.',[['Square',()=>go('street')],['Leave a thought',()=>post()]]);
+ if(room==='cafe')caption('Café au Lait　·　Night '+S.round,'Which drop has no echo?', 'Tap a cup to hear its rhythm with sound on. Touch the arch to climb.',[['Square',()=>go('street')],['Common Loom',()=>enterLoom()]]);
  if(room==='roof')caption('The observatory　·　'+model.count(S)+' / 4 aligned',S.solved?'A door opens below.':'Turn fire into alignment.',S.solved?'Touch the golden centre to enter the hidden garden.':'Touch the dial to turn the amber ring. Fit every flame inside a blue star.',S.solved?[['Café',back],['Descend',()=>go('garden')]]:[['Café',back],['− 1',()=>turn(-1)],['+ 1',()=>turn(1)]]);
  if(room==='garden'){
  let excess=model.pulse(S)[0].find(x=>!model.pulse(S)[1].includes(model.mod(x-S.shift)));
@@ -56,7 +56,7 @@ function tone(hz,pos,delay=0){
  p.pan.value=pos;o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.14,t+.013);g.gain.exponentialRampToValueAtTime(.0001,t+.69);
  o.connect(g).connect(p).connect(master);o.start(t);o.stop(t+.72)
 }
-function update(){
+function update(){if(room==='loom'){loomSound();return}
  beat=Math.floor(clock/.48)%12;
  if(lastTone===beat)return;lastTone=beat;
  if(still||panel.open)return;
@@ -74,7 +74,7 @@ function openSheet(kind,title){
 function line(el,text){let n=document.createElement(el);n.textContent=text;paper.append(n);return n}
 function btn(text,fn){let n=line('button',text);n.onclick=fn;return n}
 $('close').onclick=()=>panel.close();
-$('muse').onclick=()=>{
+$('muse').onclick=()=>{if(room==='loom')return loomMuse();
  openSheet('muse','Muse');
  line('p','I compare possible causes with a small Bayesian model. Try an experiment or ask for a route.');btn('Test a cause',lab);
  line('p',({street:'Take the last bus out of earshot. Visit water and fire, carrying each rhythm. An alley leads to a table for two.',cafe:'Each cup holds twelve beats. Blue marks water, gold marks fire. Tap the city through the arch to climb to the dial.',roof:'Count clockwise from twelve o’clock, starting at zero. The gold dots move together. Try to nest each one in a blue ring. One blue ring will remain.',garden:'Every petal comes from a beat. An accepted thought adds a branch at its chosen angle. Choose a new night for another pair of rhythms.'})[room]);
@@ -158,7 +158,7 @@ function weather(t,amount){
  }
  ctx.stroke();ctx.restore()
 }
-function draw(){
+function draw(){if(room==='loom'){paintLoom();return}
  let t=still?0:clock;
  if(room==='street'){
   firstStreet();

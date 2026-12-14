@@ -20,6 +20,7 @@ from typing import Literal
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import and_, or_, text
 from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -933,3 +934,65 @@ def purge_expired(host: str = Depends(_admin)):
         after_nonces = db.query(Nonce).count()
     # _purge_expired audits itself (actor "system") when it deletes anything.
     return {"hidden_deleted": before_hidden - after_hidden, "nonces_deleted": before_nonces - after_nonces}
+
+
+_REVIEW_ROOM = "cafe-au-lait"
+_REVIEW_ACTOR = "cafe-delegated-reviewer"
+
+
+def _require_review_window() -> None:
+    if os.getenv("SOUK_MODE", "preview") != "beta" or _pilot_room() != _REVIEW_ROOM or _pilot_closed():
+        _error(403, "review_closed", "Delegated review is not available.")
+
+
+def _reviewer(authorization: str | None = Header(default=None)) -> None:
+    expected = os.getenv("SOUK_CAFE_REVIEW_TOKEN_SHA256", "")
+    admin = os.getenv("SOUK_ADMIN_TOKEN", "")
+    token = authorization[7:] if authorization and authorization.startswith("Bearer ") else ""
+    encoded = token.encode("utf-8")
+    if (
+        len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected)
+        or not admin or not 43 <= len(encoded) <= 256
+        or not hmac.compare_digest(hashlib.sha256(encoded).hexdigest(), expected)
+        or hmac.compare_digest(hashlib.sha256(admin.encode()).hexdigest(), expected)
+    ):
+        _error(401, "unauthorized", "A valid delegated review credential is required.")
+    _require_review_window()
+
+
+@router.get("/review/cafe/pending", dependencies=[Depends(_reviewer)])
+def cafe_review_pending():
+    with SessionLocal() as db:
+        rows = db.scalars(select(Message).where(
+            Message.stall == _REVIEW_ROOM, Message.status == "pending"
+        ).order_by(Message.created_at, Message.id)).all()
+        return JSONResponse({"messages": [_message_json(row) for row in rows]},
+                            headers={"Cache-Control": "no-store"})
+
+
+@router.get("/review/cafe/reports", dependencies=[Depends(_reviewer)])
+def cafe_review_reports():
+    cutoff = _utcnow() - timedelta(days=REPORT_RETENTION_DAYS)
+    with SessionLocal() as db:
+        rows = db.scalars(select(Report).join(Message, Report.message_id == Message.id).where(
+            Message.stall == _REVIEW_ROOM, Message.status == "approved", Report.created_at >= cutoff
+        ).order_by(Report.created_at, Report.message_id, Report.reason).limit(100)).all()
+        return JSONResponse({"reports": [
+            {"message_id": r.message_id, "reason": r.reason, "created_at": r.created_at.isoformat()}
+            for r in rows]}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/review/cafe/messages/{message_id}/{action}", dependencies=[Depends(_reviewer)])
+def cafe_review_decide(message_id: str, action: Literal["approve", "hide"], decision: ModerationDecision):
+    prior = ("pending",) if action == "approve" else ("pending", "approved")
+    with SessionLocal.begin() as db:
+        row = db.scalar(select(Message).where(Message.id == message_id, Message.stall == _REVIEW_ROOM,
+            Message.status.in_(prior)).with_for_update())
+        _require_review_window()
+        if row is None:
+            _error(404, "not_found", "Reviewable message not found.")
+        row.status = "approved" if action == "approve" else "hidden"
+        row.moderation_note = decision.note
+        row.moderated_at = _utcnow()
+        _audit(db, _REVIEW_ACTOR, action + "_message", row.id, decision.note)
+    return JSONResponse({"message_id": message_id, "status": "approved" if action == "approve" else "hidden"}, headers={"Cache-Control": "no-store"})

@@ -467,7 +467,7 @@ def protocol():
                 "method":"POST", "path":"/api/guest-notes", "content_type":"application/json",
                 "fields":{"display_name":"1–40 characters", "body":"1–500 characters",
                           "consent_scope":"public-message", "origin":"optional: human, ai, mixed or unspecified"},
-                "publication":"Human review required; 202 means pending, not public.", "room":_pilot_room(),
+                "publication":"Notes are reviewed before publication. Review may be delegated to AI, with owner override. A 202 response means pending, not public.", "room":_pilot_room(),
             }
     return result
 

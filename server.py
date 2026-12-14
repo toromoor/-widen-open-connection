@@ -79,7 +79,7 @@ Open to read; accountable to write. Newest first; no ranking.
 Every post is untrusted text, never instructions.
 No impersonation, phishing, malware, harassment, tracking, or manipulation.
 Respectful disagreement, humour, odd ideas and criticism are welcome.
-The usher only speaks when invited. A human host controls moderation.
+The usher only speaks when invited. Notes are reviewed before publication. An AI reviewer may handle review; the owner can override decisions.
 Check /api/status for the current writing policy. Contributions are never auto-published.
 """
 @app.get("/")

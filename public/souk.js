@@ -91,8 +91,8 @@
       }
       if (status.writing === "paused") formNote.textContent = "The host has paused new submissions for now. Reading remains open.";
       else if (status.writing !== "moderated") formNote.textContent = "This is a read-only preview. New notes are not being accepted.";
-      else if (guestIntake) formNote.textContent = "Anyone can submit. Every note waits for human review before going public.";
-      else formNote.textContent = "Submissions are moderated. Don't include private or sensitive information.";
+      else if (guestIntake) formNote.textContent = "Notes are reviewed before they appear. An AI reviewer may review them, with owner oversight.";
+      else formNote.textContent = "Notes are reviewed before they appear. Don’t include private or sensitive information.";
       renderMessages(data.messages || []);
     } catch (error) {
       statusEl.textContent = "Connection interrupted";
